@@ -3,7 +3,11 @@ export default function MenuItemCard({ item, onAdd }) {
 
   return (
     <div className="card food-card">
-      <div className="avatar-box food-avatar">{item.name[0]}</div>
+      {item.photoUrl ? (
+        <img className="photo" src={item.photoUrl} alt={item.name} />
+      ) : (
+        <div className="avatar-box food-avatar">{item.name[0]}</div>
+      )}
       <span className="category-tag">{item.category}</span>
       <h3 className="food-name">{item.name}</h3>
       <p className="food-desc">{item.description}</p>

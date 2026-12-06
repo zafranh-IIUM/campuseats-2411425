@@ -1,0 +1,165 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (CampusEats - BICS 3301 Lab 7)
+// ===============================================================
+//
+// Collection: users/{uid}
+// Fields:
+//   - name: string - User display name
+//   - email: string - User email address (PII; readable only by owner or admin)
+//   - role: string - 'student' | 'vendor' | 'admin'
+//   - createdAt: timestamp - Account creation timestamp
+//
+// Collection: vendors/{vendorId}
+// Fields:
+//   - name: string - Stall name
+//   - location: string - Stall location
+//   - openHours: string - Operating hours
+//   - isOpen: bool - Whether the stall is currently open
+//   - approved: bool - Admin approval status
+//   - ownerUid: string | null - Owner UID (null for seeded demo stalls)
+//   - createdAt: timestamp (optional; omitted in seedDemoData)
+//   - (additional demo metadata fields from vendors.json)
+//
+// Subcollection: vendors/{vendorId}/menu/{itemId}
+// Fields:
+//   - name: string - Menu item name
+//   - price: number - Item price
+//   - photoUrl: string | null - Optional photo URL
+//   - available: bool - Item availability
+//   - special: bool (optional) - Personal Feature Digit 5 daily special flag
+//   - specialEndsAt: timestamp | null (optional) - Daily special expiration time
+//
+// Collection: orders/{orderId}
+// Fields:
+//   - studentUid: string - Ordering student's UID
+//   - studentName: string - Ordering student's name
+//   - mahallah: string - Delivery/campus mahallah
+//   - pickupTime: string - Requested pickup time
+//   - vendorId: string - Target vendor document ID
+//   - vendorName: string - Target vendor name
+//   - vendorOwnerUid: string | null - Target vendor's ownerUid
+//   - items: list - Order line items
+//   - total: number - Order total
+//   - status: string - 'Received' | 'Preparing' | 'Ready' | 'Collected'
+//   - createdAt: timestamp - Order creation timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function isAdmin() {
+      return signedIn() && exists(userDoc()) && get(userDoc()).data.role == 'admin';
+    }
+
+    function vendorOwner(vendorId) {
+      return get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerUid;
+    }
+
+    // ===============================================================
+    // Users Collection
+    // ===============================================================
+
+    match /users/{uid} {
+      // Only the user themselves or an admin can read user documents (protects email PII)
+      allow read: if isUser(uid) || isAdmin();
+
+      // New users can only create their own profile with role == 'student'
+      allow create: if isUser(uid) && request.resource.data.role == 'student';
+
+      // Users can update their own profile without changing their role; admins can update any user (including role promotion)
+      allow update: if isAdmin() || (isUser(uid) && request.resource.data.role == resource.data.role);
+
+      // Only admins can delete user documents
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Vendors Collection & Menu Subcollection
+    // ===============================================================
+
+    match /vendors/{vendorId} {
+      // Approved vendors are publicly readable; pending/unapproved vendors are readable by admin or the stall owner
+      allow read: if resource.data.approved == true
+        || isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      // Admins can create any vendor (including seedDemoData); signed-in users can apply with approved == false
+      allow create: if isAdmin()
+        || (signedIn()
+            && request.resource.data.ownerUid == request.auth.uid
+            && request.resource.data.approved == false);
+
+      // Admins can update any vendor (e.g., approval); owners can update their stall without changing approved or ownerUid
+      allow update: if isAdmin()
+        || (signedIn()
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.approved == resource.data.approved
+            && request.resource.data.ownerUid == resource.data.ownerUid);
+
+      // Only admins can delete vendors
+      allow delete: if isAdmin();
+
+      match /menu/{itemId} {
+        // Menus are publicly readable
+        allow read: if true;
+
+        // Only the stall owner or an admin can create, update, or delete menu items
+        // (Also protects Personal Feature Digit 5 fields: special and specialEndsAt)
+        allow write: if isAdmin() || (signedIn() && vendorOwner(vendorId) == request.auth.uid);
+      }
+    }
+
+    // ===============================================================
+    // Orders Collection
+    // ===============================================================
+
+    match /orders/{orderId} {
+      // Orders are readable by the student who placed them, the vendor owner, or an admin
+      allow read: if signedIn()
+        && (resource.data.studentUid == request.auth.uid
+            || resource.data.vendorOwnerUid == request.auth.uid
+            || isAdmin());
+
+      // Students can create orders for themselves with initial status 'Received' and matching vendorOwnerUid
+      allow create: if signedIn()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.status == 'Received'
+        && request.resource.data.vendorOwnerUid == vendorOwner(request.resource.data.vendorId);
+
+      // Vendor status update: vendor owner can update only the status field
+      allow update: if signedIn()
+        && resource.data.vendorOwnerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+
+      // Student pickupTime update: student can update only pickupTime while order status is 'Received'
+      allow update: if signedIn()
+        && resource.data.studentUid == request.auth.uid
+        && resource.data.status == 'Received'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickupTime']);
+
+      // Student cancel delete: student can delete their order only while status is 'Received'
+      allow delete: if signedIn()
+        && resource.data.studentUid == request.auth.uid
+        && resource.data.status == 'Received';
+    }
+  }
+}

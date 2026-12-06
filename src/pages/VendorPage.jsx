@@ -26,8 +26,12 @@ export default function VendorPage() {
     )
   }
 
-  // Each cart line must know its vendor, so orders can be split per vendor.
-  const items = menu.map((item) => ({ ...item, vendorName: vendor.name }))
+  // Each cart line must know its vendor and owner, so orders can be split and secured per vendor.
+  const items = menu.map((item) => ({
+    ...item,
+    vendorName: vendor.name,
+    vendorOwnerUid: vendor.ownerUid ?? null,
+  }))
   const specialItem = items.find((item) => item.special ?? item.popular)
 
   return (
