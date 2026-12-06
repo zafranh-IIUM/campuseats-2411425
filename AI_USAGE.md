@@ -83,4 +83,18 @@ I kept the 4-layer architecture strictly isolating direct Firestore imports insi
 - One thing the AI got wrong and how I fixed it:
 When querying orders in `subscribeToMyOrders`, trying to combine `where('studentUid', '==', uid)` with `.orderBy('createdAt', 'desc')` triggers a Firestore error requiring a composite index. We resolved this by querying with `where()` and sorting the snapshot results by timestamp in memory in JavaScript, preventing index creation delays during lab testing.
 
+## Week 7
+- Tool(s):
+Gemini (Antigravity VS Code Extension)
+
+- What I asked for:
+I uploaded the Week 7 lecture slides, Lab 7 sheet, "Lab 7 at a glance" guide, and architecture overview, and asked the AI to guide and teach me the Week 7 concepts in detail (authentication vs authorisation, storing roles in `users/{uid}`, why hiding buttons with `RoleRoute` is not security, how "rules are not filters" affects queries, atomic `writeBatch` approvals, `firestore.rules` conditions using `request.auth`, `resource.data`, `request.resource.data`, and `diff()`, and why we use link-based menu photos instead of paid Cloud Storage). I also asked the AI to review what I built in Week 6 and guide/implement the Week 7 changes: user profiles and role routes, vendor application and admin approval, the vendor dashboard (`VendorOrders`, `MenuManager`, optional photo links), Personal Feature Digit 5 dashboard controls for setting today's daily special and `specialEndsAt`, `firestore.rules`, and my Week 7 reflection.
+
+- What I kept, changed or rejected, and why:
+I kept the clean 4-layer architecture (`src/services/users.js`, `vendors.js`, `orders.js`), the reusable `useSubscription` hook, atomic `writeBatch` updates in both `approveVendor()` and `setDailySpecial()`, and the Lab 7 `firestore.rules` (using `diff().affectedKeys().hasOnly([...])` and parent `vendorOwner()` lookups to protect menus, orders, and Digit 5 `specialEndsAt`). I ensured no `git commit`, `git tag`, or console changes were automated so I could perform the Firebase Console steps (promoting my account to admin, re-seeding, linking my vendor test account, publishing rules, and testing in the Rules Playground) myself.
+
+- One thing the AI got wrong and how I fixed it:
+The lab sheet's starter `useSubscription` pattern called `setLoading(true)` synchronously inside `useEffect` and omitted `subscribe` from the dependency array, which triggers React 19 ESLint errors (`react-hooks/set-state-in-effect` and `react-hooks/exhaustive-deps`) in our project setup. We fixed this by deriving `loading` from a serialized dependency key in `src/hooks/useSubscription.js` and keying `DailySpecialForm` in `src/components/MenuManager.jsx` so `npm run lint` and `npm run build` pass with zero errors.
+
+
 

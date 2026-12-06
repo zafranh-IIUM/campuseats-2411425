@@ -143,4 +143,52 @@ setTimeLeft(calculateRemaining(specialItem?.specialEndsAt))
 ```
 When `specialEndsAt` is edited live in the Firebase console, `onSnapshot` fires, `useVendor` updates the menu state, and `SpecialBanner` immediately recalculates and updates the countdown on screen without a browser refresh.
 
+---
+
+# Week 7 Reflection: Roles, Security Rules and Storage
+
+**1. Copy one rule from your `firestore.rules` (the order or the menu rule) and explain it line by line: who is allowed, and which condition stops everyone else.**
+```js
+match /orders/{orderId} {
+  allow read: if signedIn()
+    && (resource.data.studentUid == request.auth.uid
+        || resource.data.vendorOwnerUid == request.auth.uid
+        || isAdmin());
+
+  allow create: if signedIn()
+    && request.resource.data.studentUid == request.auth.uid
+    && request.resource.data.status == 'Received'
+    && request.resource.data.vendorOwnerUid == vendorOwner(request.resource.data.vendorId);
+
+  allow update: if signedIn()
+    && resource.data.vendorOwnerUid == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+
+  allow update: if signedIn()
+    && resource.data.studentUid == request.auth.uid
+    && resource.data.status == 'Received'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickupTime']);
+
+  allow delete: if signedIn()
+    && resource.data.studentUid == request.auth.uid
+    && resource.data.status == 'Received';
+}
+```
+Line by line, `allow read` checks `signedIn()` so unauthenticated guests are rejected, and then only allows the ordering student (`resource.data.studentUid == request.auth.uid`), the stall owner (`resource.data.vendorOwnerUid == request.auth.uid`), or an admin (`isAdmin()`), stopping any other student from reading someone else's order. On `allow create`, `request.resource.data` inspects the incoming document to ensure a signed-in student can only place an order under their own `uid`, starting strictly with `status == 'Received'`, and with `vendorOwnerUid` matching the real stall owner from `vendorOwner(request.resource.data.vendorId)`. There are two `allow update` rules (Firestore treats multiple `allow` rules as an OR): the first lets only the stall owner (`resource.data.vendorOwnerUid == request.auth.uid`) update the document, and `.diff(resource.data).affectedKeys().hasOnly(['status'])` stops them from tampering with `total` or `items`. The second `allow update` lets only the ordering student change `pickupTime` (and nothing else via `hasOnly(['pickupTime'])`) while `resource.data.status == 'Received'`, stopping edits once the vendor moves the order to `Preparing`. Finally, `allow delete` restricts order cancellation to the ordering student and blocks deletion as soon as `status` is no longer `'Received'`.
+
+**2. For `users`, `vendors`, `menu` and `orders`: who can read and who can write each one, according to your rules?**
+
+| Path | Who can read | Who can write |
+| :--- | :--- | :--- |
+| `users/{uid}` | Only that user (`isUser(uid)`) or an `admin` | **Create**: that user with `role == 'student'`<br>**Update**: `admin`, or that user keeping `role` unchanged<br>**Delete**: `admin` only |
+| `vendors/{vendorId}` | Public if `approved == true`; `admin` or the stall's `ownerUid` if pending | **Create**: `admin`, or signed-in user with own `ownerUid` and `approved == false`<br>**Update**: `admin`, or stall owner keeping `approved` and `ownerUid` unchanged<br>**Delete**: `admin` only |
+| `vendors/{vendorId}/menu/{itemId}` | Everyone (`allow read: if true`) | Only `admin` or the parent stall's owner (`vendorOwner(vendorId) == request.auth.uid`) |
+| `orders/{orderId}` | Signed-in `studentUid`, `vendorOwnerUid`, or `admin` | **Create**: signed-in student for self (`status == 'Received'`, valid `vendorOwnerUid`)<br>**Update**: `vendorOwnerUid` (`status` only) or `studentUid` (`pickupTime` only while `Received`)<br>**Delete**: `studentUid` only while `status == 'Received'` |
+
+Separating `read`, `create`, `update`, and `delete` prevents privilege escalation at every collection level. Users cannot promote themselves to `admin` or `vendor` because `users/{uid}` blocks changing `role`, and students cannot self-approve stalls because `vendors/{vendorId}` forces `approved == false` on student creation and locks `approved` on owner updates. Menu items (including Personal Feature Digit 5 fields `special` and `specialEndsAt`) are publicly readable so shoppers can browse menus, while writes are restricted strictly to the verified stall owner or an admin. Orders are isolated to the student who placed them and the vendor fulfilling them, with field-level `diff()` checks ensuring each side can only modify their permitted field.
+
+**3. Why is hiding the vendor buttons in React not enough to stop a student changing a menu price? What actually stops it?**
+Hiding links in `Header.jsx` and wrapping `/dashboard` in `RoleRoute` only controls what React renders in the user's browser; it provides zero backend security. Because our React bundle and Firebase project configuration run client-side on the user's device, any signed-in student can open Browser DevTools (F12) and call `updateDoc(doc(db, 'vendors', 'kfc', 'menu', 'm1'), { price: 0.01 })` directly against Firestore, bypassing our React UI completely. What actually stops this attack is **`firestore.rules`**, which is evaluated on Google's servers for every single read and write request regardless of where the request originated. In our rules, `match /menu/{itemId}` enforces `allow write: if isAdmin() || (signedIn() && vendorOwner(vendorId) == request.auth.uid);`, which looks up the parent stall's `ownerUid` on the server and rejects the student's `updateDoc()` call with `permission-denied`.
+
+
 
