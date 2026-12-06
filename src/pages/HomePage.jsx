@@ -4,34 +4,17 @@ import { useVendors } from '../hooks/useVendors.js'
 import { useAuth } from '../hooks/useAuth.js'
 import VendorCard from '../components/VendorCard.jsx'
 import { Loading, ErrorMessage } from '../components/Status.jsx'
-
-function calculateRemaining() {
-  const now = new Date()
-  const target = new Date()
-  target.setHours(22, 0, 0, 0)
-
-  const diff = target - now
-  if (diff <= 0) {
-    return 'Ended'
-  }
-
-  const hours = Math.floor(diff / (1000 * 60 * 60))
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
-  const seconds = Math.floor((diff % (1000 * 60)) / 1000)
-
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s left`
-}
+import { formatCountdown } from '../features.js'
 
 export default function HomePage() {
   const { vendors, loading, error, reload } = useVendors()
   const { user } = useAuth()
-  const [timeLeft, setTimeLeft] = useState(() => calculateRemaining())
+  const [timeLeft, setTimeLeft] = useState(() => formatCountdown())
 
   // Personal feature (Digit 5): Live countdown for today's specials
   useEffect(() => {
     const timerId = setInterval(() => {
-      setTimeLeft(calculateRemaining())
+      setTimeLeft(formatCountdown())
     }, 1000)
 
     return () => clearInterval(timerId)

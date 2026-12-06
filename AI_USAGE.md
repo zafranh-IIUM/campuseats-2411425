@@ -96,5 +96,18 @@ I kept the clean 4-layer architecture (`src/services/users.js`, `vendors.js`, `o
 - One thing the AI got wrong and how I fixed it:
 The lab sheet's starter `useSubscription` pattern called `setLoading(true)` synchronously inside `useEffect` and omitted `subscribe` from the dependency array, which triggers React 19 ESLint errors (`react-hooks/set-state-in-effect` and `react-hooks/exhaustive-deps`) in our project setup. We fixed this by deriving `loading` from a serialized dependency key in `src/hooks/useSubscription.js` and keying `DailySpecialForm` in `src/components/MenuManager.jsx` so `npm run lint` and `npm run build` pass with zero errors.
 
+## Week 8
+- Tool(s):
+Gemini (Antigravity VS Code Extension)
+
+- What I asked for:
+I uploaded the Week 8 lecture slides, Firebase Hosting step-by-step guide, "Lab 8 at a glance", and Lab 8 sheet, asking the AI to explain the Week 8 concepts in detail (React Profiler, `memo`/`useCallback`/`useMemo`, `React.lazy` + `Suspense`, Vitest + React Testing Library with AAA & `vi.mock`, and Firebase Hosting SPA rewrites) and help implement B1–B4, Firebase Hosting deployment, and Week 8 documentation.
+
+- What I kept, changed or rejected, and why:
+I kept the performance optimizations (`memo(MenuItemCard)`, `useCallback` and `useMemo` in `CartProvider.jsx`, and `React.lazy` + `Suspense` for `DashboardPage`, `AdminPage`, and `SeedPage`), the extracted pure functions in `src/validation.js` and `src/features.js` (Digit 5 countdown), the four Vitest test suites in `src/__tests__/`, and the `firebase.json` SPA rewrite + `firestore.rules` config. I explicitly kept Git staging, committing, tagging (`week-8`, `firebase-done`), and M2 console screenshots manual so I could commit the personal feature test separately and verify everything on my phone before tagging.
+
+- One thing the AI got wrong and how I fixed it:
+During the performance pass, simply wrapping `MenuItemCard` in `memo` and stabilizing `CartProvider` was not enough on its own because `VendorPage.jsx` was creating a brand-new `items` array via `menu.map(...)` on every render—and placing `useMemo` after early `if (loading)` returns would violate React's Rules of Hooks. We fixed this by placing `useMemo` unconditionally before the early returns in `VendorPage.jsx`, keeping `item` object references stable whenever only cart state changes.
+
 
 

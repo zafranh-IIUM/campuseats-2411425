@@ -1,4 +1,6 @@
-export default function MenuItemCard({ item, onAdd }) {
+import { memo } from 'react'
+
+function MenuItemCard({ item, onAdd }) {
   if (!item) return null;
 
   return (
@@ -24,3 +26,5 @@ export default function MenuItemCard({ item, onAdd }) {
     </div>
   );
 }
+
+export default memo(MenuItemCard);

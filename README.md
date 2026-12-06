@@ -1,5 +1,8 @@
 # CampusEats - BICS 3301 Cross-Platform Software Development
 
+## Live
+https://campuseats-2411425.web.app
+
 Firebase project ID: campuseats-2411425
 
 ## Vendors Credits
@@ -54,5 +57,15 @@ Firebase project ID: campuseats-2411425
 5. **Personal Feature Step (Digit 5: Daily Special with Countdown)**:
    - Stored `special: true` and `specialEndsAt` (Firestore `Timestamp`) in Firestore menu items.
    - `SpecialBanner.jsx` counts down from `specialItem.specialEndsAt.toDate()`. Editing the timestamp in the Firestore console shifts the countdown in real time.
+
+## Features Implemented (Week 8: Performance, Testing & Firebase Hosting)
+1. **React Performance & Code Splitting**:
+   - Wrapped `MenuItemCard` with `React.memo`, stabilized `CartProvider` callbacks (`addToCart`, `changeQty`, `removeFromCart`, `clearCart`) with `useCallback`, and memoized the context `value` plus `VendorPage` menu items with `useMemo` to prevent unnecessary card re-renders.
+   - Code-split `DashboardPage`, `AdminPage`, and `SeedPage` using `React.lazy()` in `src/App.jsx` with a `<Suspense fallback={<Loading />}>` boundary around `<Outlet />` in `src/components/Layout.jsx`.
+2. **Automated Testing (Vitest + React Testing Library)**:
+   - Extracted checkout form rules into pure function `validateCheckout` (`src/validation.js`) and Digit 5 countdown formatting into pure function `formatCountdown` (`src/features.js`).
+   - Added unit and component tests in `src/__tests__/` (`validation.test.js`, `MenuItemCard.test.jsx`, `ProtectedRoute.test.jsx`, and `features.test.js` using `vi.useFakeTimers()` and mocked `useAuth()`).
+3. **Firebase Hosting & SPA Deep Links**:
+   - Configured `firebase.json` (`public: "dist"`, SPA rewrite `**` → `/index.html`, and `firestore.rules`) and `.firebaserc` (`campuseats-2411425`), and deployed live to `https://campuseats-2411425.web.app`.
 
 

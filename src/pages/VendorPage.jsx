@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { useVendor } from '../hooks/useVendor.js'
 import { useCart } from '../hooks/useCart.js'
@@ -9,6 +10,16 @@ export default function VendorPage() {
   const { id } = useParams()
   const { vendor, menu, loading, error } = useVendor(id)
   const { addToCart } = useCart()
+
+  // Each cart line must know its vendor and owner, so orders can be split and secured per vendor.
+  const items = useMemo(() => {
+    if (!vendor) return []
+    return menu.map((item) => ({
+      ...item,
+      vendorName: vendor.name,
+      vendorOwnerUid: vendor.ownerUid ?? null,
+    }))
+  }, [menu, vendor])
 
   if (loading) return <Loading />
   if (error) return <ErrorMessage message={error} onRetry={() => window.location.reload()} />
@@ -26,12 +37,6 @@ export default function VendorPage() {
     )
   }
 
-  // Each cart line must know its vendor and owner, so orders can be split and secured per vendor.
-  const items = menu.map((item) => ({
-    ...item,
-    vendorName: vendor.name,
-    vendorOwnerUid: vendor.ownerUid ?? null,
-  }))
   const specialItem = items.find((item) => item.special ?? item.popular)
 
   return (

@@ -1,39 +1,15 @@
 import { useState, useEffect } from 'react'
-
-function calculateRemaining(targetTimestamp) {
-  const now = new Date()
-  let target
-  if (targetTimestamp?.toDate) {
-    target = targetTimestamp.toDate()
-  } else if (targetTimestamp instanceof Date) {
-    target = targetTimestamp
-  } else {
-    target = new Date()
-    target.setHours(22, 0, 0, 0) // fallback: 10:00 PM tonight
-  }
-
-  const diff = target - now
-  if (diff <= 0) {
-    return 'Ended'
-  }
-
-  const hours = Math.floor(diff / (1000 * 60 * 60))
-  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
-  const seconds = Math.floor((diff % (1000 * 60)) / 1000)
-
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s left`
-}
+import { formatCountdown } from '../features.js'
 
 export default function SpecialBanner({ specialItem, onAdd }) {
   const [timeLeft, setTimeLeft] = useState(() =>
-    calculateRemaining(specialItem?.specialEndsAt),
+    formatCountdown(specialItem?.specialEndsAt),
   )
 
   // Personal Feature (Digit 5): Live countdown from Firestore specialEndsAt Timestamp
   useEffect(() => {
     const timerId = setInterval(() => {
-      setTimeLeft(calculateRemaining(specialItem?.specialEndsAt))
+      setTimeLeft(formatCountdown(specialItem?.specialEndsAt))
     }, 1000)
 
     return () => clearInterval(timerId)
